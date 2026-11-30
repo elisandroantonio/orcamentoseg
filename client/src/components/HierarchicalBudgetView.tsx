@@ -308,6 +308,47 @@ function CompositionInputsTableComponent({
         </TableBody>
         </Table>
       </div>
+      {/* Resumo de Custos (mesmo da edição da composição), atualiza enquanto digita */}
+      {(() => {
+        const live = inputs.map((inp) => {
+          const c = editingValues[`coef-${inp.id}`];
+          const u = editingValues[`cost-${inp.id}`];
+          const coef = c !== undefined && c !== "" ? parseFloat(c) || 0 : inp.coefficient;
+          const cost = u !== undefined && u !== "" ? parseFloat(u) || 0 : inp.unitCost;
+          return { type: String(inp.type || "").toLowerCase(), total: coef * cost };
+        });
+        const isMat = (t: string) => t === "material";
+        const isLab = (t: string) => t === "labor" || t === "mão de obra" || t === "mao de obra";
+        const mat = live.filter((x) => isMat(x.type)).reduce((s, x) => s + x.total, 0);
+        const lab = live.filter((x) => isLab(x.type)).reduce((s, x) => s + x.total, 0);
+        const total = live.reduce((s, x) => s + x.total, 0);
+        const hh = lab / 50; // mesma regra da tela de composições (custo M.O. / R$ 50 por hora)
+        const cell = "h-10 px-3 py-2 rounded-md border font-mono text-sm flex items-center";
+        return (
+          <div className="mt-3 rounded-lg border bg-white p-4">
+            <div className="text-sm font-semibold text-slate-700">Resumo de Custos</div>
+            <div className="text-xs text-slate-500 mb-3">Custos calculados automaticamente com base nos insumos</div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+              <div className="space-y-1">
+                <div className="text-xs font-medium">Custo Material</div>
+                <div className={`${cell} bg-muted`}>R$ {formatBRL(mat)}</div>
+              </div>
+              <div className="space-y-1">
+                <div className="text-xs font-medium">Custo Mão de Obra</div>
+                <div className={`${cell} bg-muted`}>R$ {formatBRL(lab)}</div>
+              </div>
+              <div className="space-y-1">
+                <div className="text-xs font-medium">Custo Total</div>
+                <div className={`${cell} bg-blue-50 font-semibold`}>R$ {formatBRL(total)}</div>
+              </div>
+              <div className="space-y-1">
+                <div className="text-xs font-medium">Homem-Hora (HH)</div>
+                <div className={`${cell} bg-muted`}>{hh.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} h</div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       {compositionId && (onSaveCompositionForBudget || onUpdateCompositionToBase) && (
         <div className="mt-3 flex justify-end gap-2">
           {onSaveCompositionForBudget && (
