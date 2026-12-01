@@ -195,6 +195,51 @@ export default function CompositionForm() {
     }
   };
   
+  // Criar insumo novo na base sem sair da composição (e já incluir nela)
+  const utils = trpc.useUtils();
+  const [isNewInputOpen, setIsNewInputOpen] = useState(false);
+  const [newInput, setNewInput] = useState({ type: "material", code: "", description: "", unit: "", unitCost: "", coefficient: "1.0" });
+  const createInputMutation = trpc.inputs.create.useMutation();
+
+  const handleCreateNewInput = async () => {
+    const description = newInput.description.trim();
+    const unit = newInput.unit.trim();
+    if (!description || !unit || newInput.unitCost === "") {
+      toast.error("Preencha descrição, unidade e custo");
+      return;
+    }
+    const code = newInput.code.trim();
+    if (code && availableInputs?.some(i => i.code?.toLowerCase() === code.toLowerCase())) {
+      toast.error(`Código "${code}" já existe. Use um código diferente.`);
+      return;
+    }
+    try {
+      const created = await createInputMutation.mutateAsync({
+        code,
+        description,
+        type: newInput.type as "material" | "labor" | "equipment",
+        unit,
+        unitCost: newInput.unitCost,
+        notes: "",
+      });
+      await utils.inputs.list.invalidate();
+      setCompositionInputs(prev => [
+        ...prev,
+        {
+          inputId: created.id,
+          input: { code, description: description.toUpperCase(), type: newInput.type, unit, unitCost: newInput.unitCost },
+          coefficient: newInput.coefficient || "1.0",
+          quantity: "1.0",
+        },
+      ]);
+      toast.success("Insumo criado e adicionado à composição");
+      setIsNewInputOpen(false);
+      setNewInput({ type: "material", code: "", description: "", unit: "", unitCost: "", coefficient: "1.0" });
+    } catch (e) {
+      toast.error("Erro ao criar insumo: " + (e instanceof Error ? e.message : String(e)));
+    }
+  };
+
   const addInput = () => {
     if (!selectedInputId) {
       toast.error("Selecione um insumo");
@@ -536,6 +581,61 @@ export default function CompositionForm() {
                   <Plus className="h-4 w-4 mr-2" />
                   Adicionar
                 </Button>
+                <Button type="button" variant="outline" onClick={() => setIsNewInputOpen(true)}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Novo Insumo
+                </Button>
+                <Dialog open={isNewInputOpen} onOpenChange={setIsNewInputOpen}>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>Novo Insumo</DialogTitle>
+                      <DialogDescription>
+                        O insumo é gravado na base de insumos e já entra nesta composição.
+                      </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label>Tipo *</Label>
+                        <Select value={newInput.type} onValueChange={(v) => setNewInput({ ...newInput, type: v })}>
+                          <SelectTrigger><SelectValue placeholder="Selecione o tipo" /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="material">Material</SelectItem>
+                            <SelectItem value="labor">Mão de Obra</SelectItem>
+                            <SelectItem value="equipment">Equipamento</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Código</Label>
+                        <Input value={newInput.code} onChange={(e) => setNewInput({ ...newInput, code: e.target.value })} placeholder="Ex: MAT-001" />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Descrição *</Label>
+                        <Input value={newInput.description} onChange={(e) => setNewInput({ ...newInput, description: e.target.value })} placeholder="Descrição do insumo" />
+                      </div>
+                      <div className="grid grid-cols-3 gap-4">
+                        <div className="space-y-2">
+                          <Label>Unidade *</Label>
+                          <Input value={newInput.unit} onChange={(e) => setNewInput({ ...newInput, unit: e.target.value })} placeholder="kg, h, un" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Custo (R$) *</Label>
+                          <Input type="number" step="0.01" value={newInput.unitCost} onChange={(e) => setNewInput({ ...newInput, unitCost: e.target.value })} placeholder="0.00" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>Coeficiente</Label>
+                          <Input type="number" step="0.01" value={newInput.coefficient} onChange={(e) => setNewInput({ ...newInput, coefficient: e.target.value })} />
+                        </div>
+                      </div>
+                      <div className="flex justify-end gap-2">
+                        <Button type="button" variant="outline" onClick={() => setIsNewInputOpen(false)}>Cancelar</Button>
+                        <Button type="button" onClick={handleCreateNewInput} disabled={createInputMutation.isPending}>
+                          {createInputMutation.isPending ? "Salvando..." : "Criar e adicionar"}
+                        </Button>
+                      </div>
+                    </div>
+                  </DialogContent>
+                </Dialog>
               </div>
               
               {/* Lista de insumos adicionados */}
