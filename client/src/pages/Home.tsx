@@ -23,7 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { trpc } from "@/lib/trpc";
-import { TrendingUp, TrendingDown, RefreshCw, Pencil, HardHat, Wallet, History, LineChart as LineChartIcon } from "lucide-react";
+import { TrendingUp, TrendingDown, RefreshCw, Pencil, HardHat, Wallet, History, LineChart as LineChartIcon, FileSignature, ExternalLink } from "lucide-react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
@@ -571,18 +571,31 @@ export default function Home() {
   return (
     <DashboardLayout>
       <div className="space-y-6">
-        <div className="flex items-center gap-4">
-          <img
-            src="/logo-eg.png"
-            alt="EG Construtora"
-            className="h-16 w-16 object-contain shrink-0"
-          />
-          <div>
-            <h1 className="text-3xl font-bold">EG Projetos e Consultoria em Construções Ltda</h1>
-            <p className="text-muted-foreground mt-2">
-              Visão geral do sistema de orçamentos de obra
-            </p>
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <img
+              src="/logo-eg.png"
+              alt="EG Construtora"
+              className="h-16 w-16 object-contain shrink-0"
+            />
+            <div>
+              <h1 className="text-3xl font-bold">EG Projetos e Consultoria em Construções Ltda</h1>
+              <p className="text-muted-foreground mt-2">
+                Visão geral do sistema de orçamentos de obra
+              </p>
+            </div>
           </div>
+          <a
+            href="https://assinador.iti.br"
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Assinador digital do governo (ITI) — entra com a conta gov.br"
+            className="inline-flex items-center gap-2 rounded-md border bg-white px-4 py-2 text-sm font-medium shadow-sm hover:bg-accent transition-colors"
+          >
+            <FileSignature className="h-4 w-4" />
+            Assinatura digital gov.br
+            <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
+          </a>
         </div>
 
         <div className="grid gap-4 md:grid-cols-3">
