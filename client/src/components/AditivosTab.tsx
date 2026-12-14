@@ -15,6 +15,7 @@ import { AditivoEditor } from "./AditivoEditor";
 
 interface AditivosTabProps {
   budgetId: number;
+  applyBdiToMaterialGlobal?: boolean;
   // BDI params herdados do orçamento
   socialCharges: number;
   adminCentral: number;
@@ -51,6 +52,7 @@ function formatCurrency(value: number) {
 
 export function AditivosTab({
   budgetId,
+  applyBdiToMaterialGlobal = true,
   socialCharges,
   adminCentral,
   profit,
@@ -207,7 +209,7 @@ export function AditivosTab({
         const laborOn = Number(item.includeLabor) !== 0;
         const laborWithCharges = laborOn ? (rawLabor * (1 + (aplicarEncargos ? socialCharges : 0) / 100)) + nonLaborBase : 0;
         const labor = laborWithCharges * labAdjMultiplier;
-        const applyMat = Number(item.applyBdiToMaterial) !== 0;
+        const applyMat = applyBdiToMaterialGlobal && Number(item.applyBdiToMaterial) !== 0;
         const applyLab = Number(item.applyBdiToLabor) !== 0;
         // Compat: mantém incremento/desconto legado, caso existam valores antigos
         const combinedMultiplier =
@@ -599,6 +601,7 @@ export function AditivosTab({
 
                     {/* Editor do aditivo */}
                     <AditivoEditor
+                      applyBdiToMaterialGlobal={applyBdiToMaterialGlobal}
                       additiveId={additive.id}
                       budgetId={budgetId}
                       isFrozen={isFrozen}

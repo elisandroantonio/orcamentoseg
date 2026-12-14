@@ -12,6 +12,7 @@ import { useForm, Controller } from "react-hook-form";
 import { toast } from "sonner";
 import { useLocation, useParams } from "wouter";
 import { useEffect, useState, useMemo, useRef, useCallback } from "react";
+import { withGlobalMaterialBdi } from "@/lib/bdiGlobal";
 import { Plus, Search, Trash2, Save, Check, ChevronsUpDown, ChevronDown, ChevronRight, Pencil, FileDown, FileSpreadsheet, Presentation, EyeOff, Calculator, Layers, Settings, Lock, LockOpen, AlertTriangle } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -166,7 +167,15 @@ export default function BudgetForm() {
   const [bdiParamsCollapsed, setBdiParamsCollapsed] = useState(true); // Recolhido por padrão
   const [bdiCardsCollapsed, setBdiCardsCollapsed] = useState(true); // Recolhido por padrão
   const [presentationMode, setPresentationMode] = useState(false); // Modo Apresentação
-  const [bdiConfigs, setBdiConfigs] = useState<Record<number, { applyBdiToMaterial: boolean; applyBdiToLabor: boolean; additionalIncrement: number; discount?: number; aplicarEncargosSociais?: boolean; laborAdjustment?: number; materialAdjustment?: number; includeMaterialOverride?: boolean; excludeMaterialOverride?: boolean }>>({});
+  const [rawBdiConfigs, setBdiConfigs] = useState<Record<number, { applyBdiToMaterial: boolean; applyBdiToLabor: boolean; additionalIncrement: number; discount?: number; aplicarEncargosSociais?: boolean; laborAdjustment?: number; materialAdjustment?: number; includeMaterialOverride?: boolean; excludeMaterialOverride?: boolean }>>({});
+  // Chave geral "Aplicar BDI no material" (desligada = material sem BDI, ex.: faturamento direto)
+  const [applyBdiMaterial, setApplyBdiMaterial] = useState(true);
+  const applyBdiMaterialSyncedForBudgetId = useRef<number | null>(null);
+  const applyBdiMaterialRef = useRef(true);
+  applyBdiMaterialRef.current = applyBdiMaterial;
+  const rawBdiConfigsRef = useRef<Record<number, any>>({});
+  rawBdiConfigsRef.current = rawBdiConfigs;
+  const bdiConfigs = useMemo(() => withGlobalMaterialBdi(rawBdiConfigs, applyBdiMaterial), [rawBdiConfigs, applyBdiMaterial]);
   // Total COM BDI de cada etapa, calculado pela própria aba "Comp. BDI"
   // (HierarchicalBudgetView) — repassado pro Gantt/Cronograma de Desembolso
   // pra garantir que os dois lugares sempre mostrem o mesmo valor.
@@ -236,6 +245,11 @@ export default function BudgetForm() {
   // Handler centralizado para atualizar bdiConfigs: atualiza estado imediatamente + salva backend com debounce
   const handleUpdateBdiConfig = useCallback((itemId: number, config: { applyBdiToMaterial: boolean; applyBdiToLabor: boolean; additionalIncrement: number; discount?: number; aplicarEncargosSociais?: boolean; laborAdjustment?: number; materialAdjustment?: number; includeMaterialOverride?: boolean; excludeMaterialOverride?: boolean }) => {
     // 1. Atualizar estado local imediatamente (re-renderiza tabela com novo preço)
+    // Com a chave geral desligada, o checkbox "BDI no material" do item não é alterado
+    // (o valor salvo por item é preservado para quando a chave for religada).
+    if (!applyBdiMaterialRef.current) {
+      config = { ...config, applyBdiToMaterial: rawBdiConfigsRef.current[itemId]?.applyBdiToMaterial ?? true };
+    }
     setBdiConfigs(prev => ({ ...prev, [itemId]: config }));
     // 2. Cancelar timer anterior para este item
     if (bdiSaveTimerRef.current[itemId]) {
@@ -880,6 +894,10 @@ export default function BudgetForm() {
         setIncludeMaterial(Number((budget as any).includeMaterial) !== 0);
         includeMaterialSyncedForBudgetId.current = budget.id;
       }
+      if (budget.id && applyBdiMaterialSyncedForBudgetId.current !== budget.id) {
+        setApplyBdiMaterial(Number((budget as any).applyBdiToMaterialGlobal ?? 1) !== 0);
+        applyBdiMaterialSyncedForBudgetId.current = budget.id;
+      }
     }
   }, [budget, reset]);
   
@@ -926,6 +944,7 @@ export default function BudgetForm() {
       risk: bdiParams.risk.toString(),
       warranty: bdiParams.warranty.toString(),
       includeMaterial: includeMaterial,
+      applyBdiToMaterialGlobal: applyBdiMaterial,
       squareMeters: formValues.squareMeters || "1.0",
       description: formValues.description || "",
       observations: formValues.observations || "",
@@ -3118,6 +3137,17 @@ export default function BudgetForm() {
                           onCheckedChange={setIncludeMaterial}
                         />
                       </div>
+                      <div className="flex items-center justify-between pt-3 border-t border-border">
+                        <div className="space-y-0.5">
+                          <Label htmlFor="applyBdiMaterial" className="text-base font-semibold">Aplicar BDI no Material</Label>
+                          <p className="text-xs text-muted-foreground">Desative quando o cliente comprar o material com faturamento direto (o material continua no orçamento, mas sem BDI)</p>
+                        </div>
+                        <Switch
+                          id="applyBdiMaterial"
+                          checked={applyBdiMaterial}
+                          onCheckedChange={setApplyBdiMaterial}
+                        />
+                      </div>
                       <div className="flex justify-end pt-3 border-t border-border">
                         <Button
                           type="button"
@@ -4080,6 +4110,7 @@ export default function BudgetForm() {
               {budgetId ? (
                 <AditivosTab
                   budgetId={budgetId}
+                  applyBdiToMaterialGlobal={applyBdiMaterial}
                   socialCharges={socialCharges}
                   adminCentral={adminCentral}
                   profit={profit}
@@ -4105,6 +4136,7 @@ export default function BudgetForm() {
               {budgetId ? (
                 <BudgetFinanceiro
                   budgetId={budgetId}
+                  applyBdiToMaterialGlobal={applyBdiMaterial}
                   stages={stagesData.map((s: any) => ({
                     id: s.id,
                     budgetId: s.budgetId || budgetId,

@@ -1,4 +1,5 @@
 import { useParams, Link } from "wouter";
+import { withGlobalMaterialBdi } from "@/lib/bdiGlobal";
 import { trpc } from "@/lib/trpc";
 import DashboardLayout from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -58,7 +59,7 @@ export default function BudgetDashboard() {
   // Avanço da obra (Saldo Medido / Avanço Físico) — precisam rodar ANTES dos
   // "return" de loading/não-encontrado abaixo, porque são hooks (regra dos
   // hooks: não pode chamar hook depois de um return condicional).
-  const bdiConfigsMap = Object.fromEntries(
+  const bdiConfigsMapRaw = Object.fromEntries(
     (bdiConfigsData as any[]).map((c: any) => [
       c.budgetItemId,
       {
@@ -72,6 +73,7 @@ export default function BudgetDashboard() {
       },
     ])
   );
+  const bdiConfigsMap = withGlobalMaterialBdi(bdiConfigsMapRaw as any, Number((budget as any)?.applyBdiToMaterialGlobal ?? 1) !== 0) as any;
   const includeMaterialForProgress = Number((budget as any)?.includeMaterial ?? 1) !== 0;
   const saldoMedidoTotal = useSaldoMedido(budgetId, stagesData, bdiConfigsMap, {
     socialCharges: Number(budget?.socialCharges || 0),

@@ -187,6 +187,7 @@ export const budgets = mysqlTable("budgets", {
   frozenAt: timestamp("frozenAt"),          // NULL = aberto; preenchido = congelado
   frozenBy: varchar("frozenBy", { length: 255 }), // Nome do usuário que congelou
   includeMaterial: tinyint("includeMaterial").notNull().default(1), // 1 = incluir material, 0 = apenas M.O.
+  applyBdiToMaterialGlobal: tinyint("applyBdiToMaterialGlobal").notNull().default(1), // 1 = BDI incide sobre o material, 0 = material sem BDI (faturamento direto)
   // Entrada na assinatura do contrato (% do valor total com BDI), paga à
   // parte antes do cronograma mensal — o saldo remanescente é o que a
   // Planilha de Desembolso distribui mês a mês.

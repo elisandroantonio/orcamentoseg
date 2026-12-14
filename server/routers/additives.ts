@@ -43,7 +43,7 @@ async function recalcAdditiveTotals(additiveId: number) {
 
   // Buscar parâmetros de BDI do orçamento pai
   const budgetParams = await rawQuery(
-    `SELECT b.socialCharges, b.adminCentral, b.profit, b.taxes, b.risk, b.warranty
+    `SELECT b.socialCharges, b.adminCentral, b.profit, b.taxes, b.risk, b.warranty, b.applyBdiToMaterialGlobal
      FROM budget_additives ba
      JOIN budgets b ON b.id = ba.budgetId
      WHERE ba.id = ? LIMIT 1`,
@@ -57,6 +57,8 @@ async function recalcAdditiveTotals(additiveId: number) {
   const taxes = parseFloat(params.taxes || "0");
   const risk = parseFloat(params.risk || "0");
   const warranty = parseFloat(params.warranty || "0");
+  // Chave geral do orçamento: desligada = material sem BDI (faturamento direto)
+  const bdiOnMaterialGlobal = Number(params.applyBdiToMaterialGlobal ?? params.applybditomaterialglobal ?? 1) !== 0;
   
   // Calcular BDI multiplier
   const denominator = 1 - profit / 100 - taxes / 100;
@@ -95,7 +97,7 @@ async function recalcAdditiveTotals(additiveId: number) {
     // custos que não são mão de obra.
     const laborWithCharges = laborOn ? (rawLabor * (1 + (aplicarEncargos ? socialCharges : 0) / 100)) + nonLaborBase : 0;
     const labor = laborWithCharges * labAdjMultiplier;
-    const applyMat = Number(item.applybditomaterial) !== 0;
+    const applyMat = bdiOnMaterialGlobal && Number(item.applybditomaterial) !== 0;
     const applyLab = Number(item.applybditolabor) !== 0;
     // Compat: mantém incremento/desconto legado, caso existam valores antigos
     const increment = 1 + parseFloat(item.additionalincrement || "0") / 100;

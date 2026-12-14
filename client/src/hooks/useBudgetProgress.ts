@@ -9,6 +9,8 @@ import { trpc } from "@/lib/trpc";
 // número, calculado do mesmo jeito.
 // ─────────────────────────────────────────────────────────────────────────
 
+import { withGlobalMaterialBdi } from "@/lib/bdiGlobal";
+
 export interface BdiConfigEntry {
   applyBdiToMaterial: boolean;
   applyBdiToLabor: boolean;
@@ -196,7 +198,7 @@ export function useAvancoFisico(budgetId: number, stages: any[], budget: any): A
     // Não replica overrides por item (bdiConfigs) de propósito — mesma
     // simplificação documentada acima, pra ficar leve numa lista com vários
     // orçamentos (Home.tsx) — mas a fórmula base agora bate com a real.
-    const bdiConfigsMap: Record<number, BdiConfigEntry> = Object.fromEntries(
+    const bdiConfigsMapRaw: Record<number, BdiConfigEntry> = Object.fromEntries(
       (bdiConfigsRaw as any[]).map((c: any) => [
         c.budgetItemId,
         {
@@ -210,6 +212,7 @@ export function useAvancoFisico(budgetId: number, stages: any[], budget: any): A
         },
       ])
     );
+    const bdiConfigsMap = withGlobalMaterialBdi(bdiConfigsMapRaw as any, Number((budget as any)?.applyBdiToMaterialGlobal ?? 1) !== 0) as Record<number, BdiConfigEntry>;
     const bdiParams: BudgetBdiParams = {
       socialCharges: encargos * 100,
       adminCentral: adminCentral * 100,

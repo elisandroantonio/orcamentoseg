@@ -763,6 +763,7 @@ export const appRouter = router({
         status: z.enum(["draft", "sent", "approved", "rejected"]).optional(),
         workStatus: z.enum(['orcamento', 'contrato', 'execucao', 'finalizada', 'nao_fechada']).optional(),
         includeMaterial: z.boolean().optional(),
+        applyBdiToMaterialGlobal: z.boolean().optional(),
         initialPaymentPercent: z.string().optional(),
         items: z.array(z.object({
           compositionId: z.number(),
@@ -788,6 +789,7 @@ export const appRouter = router({
         if (budgetData.risk) processedData.risk = parseFloat(budgetData.risk);
         if (budgetData.warranty) processedData.warranty = parseFloat(budgetData.warranty);
         if (budgetData.includeMaterial !== undefined) processedData.includeMaterial = budgetData.includeMaterial ? 1 : 0;
+        if (budgetData.applyBdiToMaterialGlobal !== undefined) processedData.applyBdiToMaterialGlobal = budgetData.applyBdiToMaterialGlobal ? 1 : 0;
         if (budgetData.initialPaymentPercent !== undefined) processedData.initialPaymentPercent = parseFloat(budgetData.initialPaymentPercent);
 
         // totalCost e totalLaborHours NUNCA são gravados a partir do valor
@@ -916,6 +918,7 @@ export const appRouter = router({
           risk: budget.risk,
           warranty: budget.warranty,
           includeMaterial: budget.includeMaterial,
+          applyBdiToMaterialGlobal: budget.applyBdiToMaterialGlobal,
           initialPaymentPercent: budget.initialPaymentPercent,
           workStatus: budget.workStatus,
           totalCost: "0",
@@ -1722,6 +1725,7 @@ export const appRouter = router({
         // (edição pontual de insumo direto na tela, sem salvar) — isso é
         // estado local do navegador, não existe no banco.
         const includeMaterial = Number(budget.includeMaterial ?? 1) !== 0;
+        const applyBdiMaterialGlobal = Number((budget as any).applyBdiToMaterialGlobal ?? 1) !== 0;
         const socialCharges = parseFloat(budget.socialCharges || "0"); // em %, não dividido por 100 ainda
         const adminCentral = parseFloat(budget.adminCentral || "0");
         const profit = parseFloat(budget.profit || "0");
@@ -1808,7 +1812,7 @@ export const appRouter = router({
           const laborWithCharges = labor * (1 + (aplicarEncargos ? socialCharges : 0) / 100);
           const bdiMultiplier = calcBDIMultiplier(config.additionalIncrement, config.discount);
 
-          const materialWithBDI = config.applyBdiToMaterial ? effectiveMaterial * bdiMultiplier : effectiveMaterial;
+          const materialWithBDI = (config.applyBdiToMaterial && applyBdiMaterialGlobal) ? effectiveMaterial * bdiMultiplier : effectiveMaterial;
           const laborWithBDI = config.applyBdiToLabor ? laborWithCharges * bdiMultiplier : laborWithCharges;
           const equipmentWithBDI = equipment * bdiMultiplier;
           const serviceWithBDI = service * bdiMultiplier;
@@ -4696,6 +4700,7 @@ export const appRouter = router({
             risk: Number(budget.risk || 0),
             warranty: Number(budget.warranty || 0),
             includeMaterial: Number(budget.includeMaterial ?? 1) !== 0,
+            applyBdiToMaterialGlobal: Number((budget as any).applyBdiToMaterialGlobal ?? 1) !== 0,
           },
           client: client ? { name: client.name, document: client.document } : null,
           projectName: project?.name || null,

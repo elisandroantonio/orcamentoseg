@@ -75,6 +75,7 @@ interface BudgetFinanceiroProps {
   risk: number;
   warranty: number;
   includeMaterial?: boolean;
+  applyBdiToMaterialGlobal?: boolean;
   totalContratoWithBdi?: number;
   budgetTitle?: string;
   companySettings?: {
@@ -609,7 +610,7 @@ function AdditiveMeasurementTab({
 }: {
   additiveId: number;
   additiveName: string;
-  budgetParams: { socialCharges: number; adminCentral: number; profit: number; taxes: number; risk: number; warranty: number };
+  budgetParams: { socialCharges: number; adminCentral: number; profit: number; taxes: number; risk: number; warranty: number; applyBdiToMaterialGlobal?: boolean };
   selectedPeriodId: number | null;
   periods: MeasurementPeriod[];
   onDirtyChange?: (dirty: boolean) => void;
@@ -698,7 +699,7 @@ function AdditiveMeasurementTab({
     const matAdjMultiplier = 1 + (Number(item.materialAdjustment) || 0) / 100;
     const labAdjMultiplier = 1 + (Number(item.laborAdjustment) || 0) / 100;
     const material = materialBase * matAdjMultiplier;
-    const applyBdiToMaterial = Number(item.applyBdiToMaterial ?? 1);
+    const applyBdiToMaterial = budgetParams.applyBdiToMaterialGlobal === false ? 0 : Number(item.applyBdiToMaterial ?? 1);
     const applyBdiToLabor = Number(item.applyBdiToLabor ?? 1);
     const aplicarEncargos = Number(item.aplicarEncargosSociais ?? 1);
     // Encargos Sociais incidem SOMENTE sobre a mão de obra pura (rawLabor) —
@@ -1042,6 +1043,7 @@ export function BudgetFinanceiro({
   risk,
   warranty,
   includeMaterial = true,
+  applyBdiToMaterialGlobal = true,
   totalContratoWithBdi,
   budgetTitle = "Orçamento",
   companySettings,
@@ -1233,13 +1235,14 @@ export function BudgetFinanceiro({
         const svc = Number(item.serviceCost);
         const oth = Number(item.otherCost);
         const cfg = bdiConfigs[item.id] || { applyBdiToMaterial: true, applyBdiToLabor: true, additionalIncrement: 0, discount: 0 };
+        const globalMatBdiServer = Number((serverData.budget as any).applyBdiToMaterialGlobal ?? 1) !== 0;
         // aplicarEncargosSociais/includeMaterialOverride vivem em budget_items
         const mat = Number((item as any).excludeMaterialOverride) === 1
           ? 0
           : (includeMat || Number(item.includeMaterialOverride) === 1) ? Number(item.materialCost) : 0;
         const bdiMult = calcBDIMult(cfg.additionalIncrement, cfg.discount || 0);
         const laborWithCharges = lab * (1 + (Number(item.aplicarEncargosSociais) !== 0 ? sc : 0) / 100);
-        const matB = cfg.applyBdiToMaterial ? mat * bdiMult : mat;
+        const matB = (cfg.applyBdiToMaterial && globalMatBdiServer) ? mat * bdiMult : mat;
         const labB = cfg.applyBdiToLabor ? laborWithCharges * bdiMult : laborWithCharges;
         const laborBucket = labB + eq * bdiMult + svc * bdiMult + oth * bdiMult;
         const matAdjPct = Number(item.materialAdjustment) || 0;
@@ -1496,7 +1499,7 @@ export function BudgetFinanceiro({
           const matAdjMultiplier = 1 + (Number(item.materialAdjustment ?? item.materialadjustment) || 0) / 100;
           const labAdjMultiplier = 1 + (Number(item.laborAdjustment ?? item.laboradjustment) || 0) / 100;
           const material = materialBase * matAdjMultiplier;
-          const applyBdiMat = Number(item.applyBdiToMaterial ?? item.applybditomaterial ?? 1);
+          const applyBdiMat = applyBdiToMaterialGlobal ? Number(item.applyBdiToMaterial ?? item.applybditomaterial ?? 1) : 0;
           const applyBdiLab = Number(item.applyBdiToLabor ?? item.applybditolabor ?? 1);
           const aplicarEnc = Number(item.aplicarEncargosSociais ?? item.aplicarencargossociais ?? 1);
           const addInc = Number(item.additionalIncrement || item.additionalincrement || 0);
@@ -1859,7 +1862,7 @@ export function BudgetFinanceiro({
                   key={additive.id}
                   additiveId={additive.id}
                   additiveName={additive.name}
-                  budgetParams={{ socialCharges, adminCentral, profit, taxes, risk, warranty }}
+                  budgetParams={{ socialCharges, adminCentral, profit, taxes, risk, warranty, applyBdiToMaterialGlobal }}
                   selectedPeriodId={selectedPeriodId}
                   periods={periods as MeasurementPeriod[]}
                   onDirtyChange={setHasUnsavedMeasurements}

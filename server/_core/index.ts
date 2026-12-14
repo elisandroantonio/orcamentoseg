@@ -39,6 +39,7 @@ async function runSafeMigrations() {
     // Adicionar includeMaterial na tabela budgets se não existir
     await rawQuery(`ALTER TABLE budgets ADD COLUMN IF NOT EXISTS includeMaterial tinyint NOT NULL DEFAULT 1`);
     console.log('[Migration] includeMaterial column ensured in budgets table');
+    await rawQuery(`ALTER TABLE budgets ADD COLUMN IF NOT EXISTS applyBdiToMaterialGlobal tinyint NOT NULL DEFAULT 1`);
     // Site público (construtoraeg.com.br): obras marcadas para aparecer em "Obras em Andamento".
     // Opt-in por obra (padrão 0 = não aparece) e com nome/cidade públicos separados do título interno.
     await rawQuery(`ALTER TABLE budgets ADD COLUMN IF NOT EXISTS showOnSite TINYINT NOT NULL DEFAULT 0`);

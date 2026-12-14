@@ -27,6 +27,7 @@ interface AditivoEditorProps {
   risk: number;
   warranty: number;
   bdiMultiplier: number;
+  applyBdiToMaterialGlobal?: boolean;
 }
 
 function formatCurrency(value: number) {
@@ -39,7 +40,7 @@ function formatCurrency(value: number) {
 // aplicava encargos sociais sem checar a flag "aplicarEncargosSociais" do
 // item, enquanto o Total respeitava. Agora Material, M.O. e Total vêm todos
 // daqui, então não tem como ficar inconsistente de novo.
-function calcItemBdiBreakdown(item: any, bdiMultiplier: number, socialCharges: number) {
+function calcItemBdiBreakdown(item: any, bdiMultiplier: number, socialCharges: number, globalBdiMat = true) {
   // Respeitar flag includeMaterial por item (0 = material por conta do cliente)
   const rawMaterial = item.materialCost || 0;
   const materialBase = Number(item.includeMaterial) === 0 ? 0 : rawMaterial;
@@ -59,7 +60,7 @@ function calcItemBdiBreakdown(item: any, bdiMultiplier: number, socialCharges: n
   const laborOn = Number(item.includeLabor) !== 0;
   const laborWithCharges = laborOn ? (rawLabor * (1 + (aplicarEncargos ? socialCharges : 0) / 100)) + nonLaborBase : 0;
   const labor = laborWithCharges * labAdjMultiplier;
-  const applyMat = Number(item.applyBdiToMaterial) !== 0;
+  const applyMat = globalBdiMat && Number(item.applyBdiToMaterial) !== 0;
   const applyLab = Number(item.applyBdiToLabor) !== 0;
   // Compat: mantém incremento/desconto legado, caso existam valores antigos
   const increment = 1 + (item.additionalIncrement || 0) / 100;
@@ -75,8 +76,8 @@ function calcItemBdiBreakdown(item: any, bdiMultiplier: number, socialCharges: n
   };
 }
 
-function calcItemTotalWithBdi(item: any, bdiMultiplier: number, socialCharges: number) {
-  return calcItemBdiBreakdown(item, bdiMultiplier, socialCharges).total;
+function calcItemTotalWithBdi(item: any, bdiMultiplier: number, socialCharges: number, globalBdiMat = true) {
+  return calcItemBdiBreakdown(item, bdiMultiplier, socialCharges, globalBdiMat).total;
 }
 
 export function AditivoEditor({
@@ -86,6 +87,7 @@ export function AditivoEditor({
   viewMode,
   socialCharges,
   bdiMultiplier,
+  applyBdiToMaterialGlobal = true,
 }: AditivoEditorProps) {
   const utils = trpc.useUtils();
 
@@ -569,7 +571,7 @@ export function AditivoEditor({
       if (viewMode === "com-bdi") {
         // Material, M.O. e Total vêm todos do mesmo cálculo agora — ver
         // calcItemBdiBreakdown (única fonte de verdade).
-        const _bdi = calcItemBdiBreakdown(item, bdiMultiplier, socialCharges);
+        const _bdi = calcItemBdiBreakdown(item, bdiMultiplier, socialCharges, applyBdiToMaterialGlobal);
         return (
           <>
           <tr key={item.id} className={cn("border-b border-gray-100 hover:bg-gray-50/50", isInputsExpanded && "bg-blue-50/30")}>
@@ -827,8 +829,8 @@ export function AditivoEditor({
     };
     const stageTotalNoBdi = (stage.items || []).reduce((sum: number, item: any) => sum + calcItemNoBdi(item), 0)
       + (stage.children || []).reduce((sum: number, child: any) => sum + (child.items || []).reduce((s: number, i: any) => s + calcItemNoBdi(i), 0), 0);
-    const stageTotalWithBdi = (stage.items || []).reduce((sum: number, item: any) => sum + calcItemTotalWithBdi(item, bdiMultiplier, socialCharges), 0)
-      + (stage.children || []).reduce((sum: number, child: any) => sum + (child.items || []).reduce((s: number, i: any) => s + calcItemTotalWithBdi(i, bdiMultiplier, socialCharges), 0), 0);
+    const stageTotalWithBdi = (stage.items || []).reduce((sum: number, item: any) => sum + calcItemTotalWithBdi(item, bdiMultiplier, socialCharges, applyBdiToMaterialGlobal), 0)
+      + (stage.children || []).reduce((sum: number, child: any) => sum + (child.items || []).reduce((s: number, i: any) => s + calcItemTotalWithBdi(i, bdiMultiplier, socialCharges, applyBdiToMaterialGlobal), 0), 0);
     const stageTotal = viewMode === "com-bdi" ? stageTotalWithBdi : stageTotalNoBdi;
 
     return (
@@ -973,7 +975,7 @@ export function AditivoEditor({
         const walk = (st: any) => { (st.items || []).forEach((i: any) => all.push(i)); (st.children || []).forEach(walk); };
         stages.forEach(walk);
         const val = (i: any) => viewMode === "com-bdi"
-          ? calcItemTotalWithBdi(i, bdiMultiplier, socialCharges)
+          ? calcItemTotalWithBdi(i, bdiMultiplier, socialCharges, applyBdiToMaterialGlobal)
           : ((Number(i.includeMaterial) === 0 ? 0 : (i.materialCost || 0)) + (Number(i.includeLabor) === 0 ? 0 : (i.laborCost || 0) + (i.equipmentCost || 0) + (i.serviceCost || 0) + (i.otherCost || 0))) * (i.quantity ?? 0);
         const credits = all.filter(i => (i.quantity ?? 0) < 0).reduce((a, i) => a + val(i), 0);
         const additions = all.filter(i => (i.quantity ?? 0) >= 0).reduce((a, i) => a + val(i), 0);

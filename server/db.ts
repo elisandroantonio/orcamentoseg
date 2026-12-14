@@ -317,7 +317,7 @@ export async function getBudgetById(id: number, userId: number) {
             b.totalMaterialCost, b.totalLaborCost, b.totalCost, b.totalLaborHours,
             b.startDate, b.endDate, b.durationMonths, b.periodType,
             b.status, b.workStatus, b.frozenAt, b.frozenBy,
-            b.includeMaterial, b.initialPaymentPercent, b.createdAt, b.updatedAt, b.code,
+            b.includeMaterial, b.applyBdiToMaterialGlobal, b.initialPaymentPercent, b.createdAt, b.updatedAt, b.code,
             p.id as proj_id, p.userId as proj_userId, p.name as proj_name,
             p.client as proj_client, p.location as proj_location,
             p.description as proj_description, p.startDate as proj_startDate,
@@ -371,6 +371,7 @@ export async function getBudgetById(id: number, userId: number) {
     frozenAt: row.frozenAt,
     frozenBy: row.frozenBy,
     includeMaterial: row.includeMaterial,
+    applyBdiToMaterialGlobal: row.applyBdiToMaterialGlobal,
     initialPaymentPercent: row.initialPaymentPercent,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -686,6 +687,7 @@ export async function recalculateBudgetTotals(
   if (!budget[0]) return;
 
   const includeMaterial = Number(budget[0].includeMaterial ?? 1) !== 0;
+  const applyBdiMaterialGlobal = Number((budget[0] as any).applyBdiToMaterialGlobal ?? 1) !== 0;
   const socialCharges = Number(budget[0].socialCharges);
   const adminCentral = Number(budget[0].adminCentral);
   const profit = Number(budget[0].profit);
@@ -745,7 +747,7 @@ export async function recalculateBudgetTotals(
     const laborWithCharges = labor * (1 + (aplicarEncargos ? socialCharges : 0) / 100);
     const bdiMultiplier = calcBDIMultiplier(config.additionalIncrement, config.discount);
 
-    const materialWithBDI = config.applyBdiToMaterial ? effectiveMaterial * bdiMultiplier : effectiveMaterial;
+    const materialWithBDI = (config.applyBdiToMaterial && applyBdiMaterialGlobal) ? effectiveMaterial * bdiMultiplier : effectiveMaterial;
     const laborWithBDI = config.applyBdiToLabor ? laborWithCharges * bdiMultiplier : laborWithCharges;
     const equipmentWithBDI = equipment * bdiMultiplier;
     const serviceWithBDI = service * bdiMultiplier;
