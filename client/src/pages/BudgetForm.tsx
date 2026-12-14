@@ -3576,7 +3576,7 @@ export default function BudgetForm() {
                         <DropdownMenuTrigger asChild>
                           <Button type="button" variant="outline">
                             <FileDown className="h-4 w-4 mr-2" />
-                            Exportar PDF
+                            Exportar PDF BDI
                             <ChevronDown className="h-4 w-4 ml-2" />
                           </Button>
                         </DropdownMenuTrigger>
@@ -3622,7 +3622,7 @@ export default function BudgetForm() {
                         <DropdownMenuTrigger asChild>
                           <Button type="button" variant="outline">
                             <FileSpreadsheet className="h-4 w-4 mr-2" />
-                            Exportar Excel
+                            Exportar Excel BDI
                             <ChevronDown className="h-4 w-4 ml-2" />
                           </Button>
                         </DropdownMenuTrigger>
