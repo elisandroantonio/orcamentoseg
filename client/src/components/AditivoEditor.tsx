@@ -1530,7 +1530,7 @@ export function AditivoEditor({
       </Dialog>
       {/* Dialog: Editar item do aditivo */}
       <Dialog open={editItemDialog.open} onOpenChange={(open) => !open && setEditItemDialog({ open: false, item: null })}>
-        <DialogContent className={cn("w-[95vw] max-h-[90vh] overflow-y-auto", dlgIsComp ? "max-w-3xl" : "max-w-lg")}>
+        <DialogContent className={cn("w-[95vw] max-h-[90vh] overflow-y-auto", dlgIsComp ? "max-w-[1100px] sm:max-w-[1100px]" : "max-w-lg")}>
           <DialogHeader>
             <DialogTitle className="text-sm">
               {editItemDialog.item?.type === 'service' ? 'Editar Serviço a Preço Informado' : 'Editar Composição'}
