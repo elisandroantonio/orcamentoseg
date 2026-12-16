@@ -324,6 +324,71 @@ export function AditivoEditor({
     }
   }, [additiveItemInputsData, inputsDirty]);
 
+  // ── Janela de edição de composição: insumos editáveis (como na aba Comp. Real) ──
+  const dlgIsComp = editItemDialog.open && editItemDialog.item?.type === 'composition';
+  const { data: dlgInputsData, isLoading: dlgInputsLoading } = trpc.additives.getAdditiveItemInputs.useQuery(
+    { additiveItemId: editItemDialog.item?.id ?? 0, additiveId },
+    { enabled: !!dlgIsComp && !!editItemDialog.item?.id, staleTime: 0 }
+  );
+  const [dlgInputs, setDlgInputs] = useState<InputRow[]>([]);
+  useEffect(() => {
+    if (dlgIsComp && dlgInputsData) {
+      setDlgInputs(dlgInputsData.inputs.map((inp: any) => ({
+        inputId: inp.inputId,
+        description: inp.description || '',
+        unit: inp.unit || '',
+        type: inp.type || 'material',
+        coefficient: inp.coefficient,
+        unitCost: inp.unitCost,
+      })));
+    } else if (!dlgIsComp) {
+      setDlgInputs([]);
+    }
+  }, [dlgInputsData, dlgIsComp, editItemDialog.item?.id]);
+  const updateBaseComposition = trpc.compositions.updateCompositionInputs.useMutation();
+  const [dlgSaving, setDlgSaving] = useState(false);
+  const dlgHasInputs = dlgIsComp && dlgInputs.length > 0;
+  const dlgSums = (() => {
+    let mat = 0, lab = 0, tot = 0;
+    for (const r of dlgInputs) {
+      const v = r.coefficient * r.unitCost;
+      tot += v;
+      if (r.type === 'labor') lab += v;
+      else if (r.type === 'material') mat += v;
+    }
+    return { mat, lab, tot, hh: lab / 50 };
+  })();
+  // toBase = true: também grava na composição da base (afeta todos os orçamentos)
+  const saveDialogComposition = async (toBase: boolean) => {
+    const it = editItemDialog.item;
+    if (!it) return;
+    if (toBase && !window.confirm("Atualizar a composição na BASE? Isso altera coeficientes e valores dos insumos para TODOS os orçamentos.")) return;
+    setDlgSaving(true);
+    try {
+      // 1) descrição/unidade/quantidade do item (custos são recalculados pelos insumos)
+      await updateItem.mutateAsync({ id: it.id, unit: editItemForm.unit, quantity: editItemForm.quantity });
+      // 2) insumos do aditivo (recalcula custos do item e totais do aditivo)
+      await saveAdditiveInputs.mutateAsync({
+        additiveItemId: it.id,
+        additiveId,
+        inputs: dlgInputs.map(inp => ({ inputId: inp.inputId, coefficient: inp.coefficient, unitCost: inp.unitCost, type: inp.type })),
+      });
+      // 3) opcional: base global
+      if (toBase && it.compositionId) {
+        await updateBaseComposition.mutateAsync({
+          compositionId: it.compositionId,
+          inputs: dlgInputs.map(inp => ({ inputId: inp.inputId, coefficient: inp.coefficient, unitCost: inp.unitCost })),
+        });
+      }
+      toast.success(toBase ? "Composição atualizada no aditivo e na base!" : "Composição atualizada apenas neste aditivo!");
+      setEditItemDialog({ open: false, item: null });
+    } catch (e: any) {
+      toast.error("Erro ao salvar: " + (e?.message || e));
+    } finally {
+      setDlgSaving(false);
+    }
+  };
+
   const handleToggleInputs = (itemId: number, isComposition: boolean) => {
     if (!isComposition) return; // Só composições têm insumos
     if (expandedInputsItemId === itemId) {
@@ -1465,7 +1530,7 @@ export function AditivoEditor({
       </Dialog>
       {/* Dialog: Editar item do aditivo */}
       <Dialog open={editItemDialog.open} onOpenChange={(open) => !open && setEditItemDialog({ open: false, item: null })}>
-        <DialogContent className="max-w-lg w-[95vw] max-h-[90vh] overflow-y-auto">
+        <DialogContent className={cn("w-[95vw] max-h-[90vh] overflow-y-auto", dlgIsComp ? "max-w-3xl" : "max-w-lg")}>
           <DialogHeader>
             <DialogTitle className="text-sm">
               {editItemDialog.item?.type === 'service' ? 'Editar Serviço a Preço Informado' : 'Editar Composição'}
@@ -1509,6 +1574,53 @@ export function AditivoEditor({
                   />
                 </div>
               </div>
+              {dlgIsComp && dlgInputsLoading && <div className="text-xs text-gray-400">Carregando insumos...</div>}
+              {dlgHasInputs && (
+                <div className="space-y-2">
+                  <div className="text-sm font-semibold text-slate-700">Insumos da Composição</div>
+                  <table className="w-full text-xs">
+                    <thead>
+                      <tr className="border-b text-gray-500">
+                        <th className="py-1 px-2 text-left">Descrição</th>
+                        <th className="py-1 px-2 text-center w-14">Tipo</th>
+                        <th className="py-1 px-2 text-center w-10">UN</th>
+                        <th className="py-1 px-2 text-center w-24">Coef.</th>
+                        <th className="py-1 px-2 text-center w-28">Vlr. Unit.</th>
+                        <th className="py-1 px-2 text-right w-24">Total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {dlgInputs.map((inp, i) => (
+                        <tr key={inp.inputId} className="border-b">
+                          <td className="py-1 px-2 text-gray-700">{inp.description}</td>
+                          <td className="py-1 px-2 text-center text-gray-500">{inp.type === 'labor' ? 'M.O.' : inp.type === 'equipment' ? 'Equip.' : 'Mat.'}</td>
+                          <td className="py-1 px-2 text-center text-gray-500">{inp.unit}</td>
+                          <td className="py-1 px-2">
+                            <Input type="number" step="any" className="h-7 w-20 text-xs text-center mx-auto" value={inp.coefficient}
+                              onChange={e => { const v = parseFloat(e.target.value) || 0; setDlgInputs(prev => prev.map((r, ri) => ri === i ? { ...r, coefficient: v } : r)); }} />
+                          </td>
+                          <td className="py-1 px-2">
+                            <Input type="number" step="any" className="h-7 w-24 text-xs text-center mx-auto" value={inp.unitCost}
+                              onChange={e => { const v = parseFloat(e.target.value) || 0; setDlgInputs(prev => prev.map((r, ri) => ri === i ? { ...r, unitCost: v } : r)); }} />
+                          </td>
+                          <td className="py-1 px-2 text-right font-semibold">{formatCurrency(inp.coefficient * inp.unitCost)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <div className="rounded-lg border bg-white p-3">
+                    <div className="text-sm font-semibold text-slate-700">Resumo de Custos</div>
+                    <div className="text-xs text-slate-500 mb-2">Custos calculados automaticamente com base nos insumos</div>
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                      <div><div className="font-medium mb-1">Custo Material</div><div className="rounded border bg-muted px-2 py-1.5 font-mono">{formatCurrency(dlgSums.mat)}</div></div>
+                      <div><div className="font-medium mb-1">Custo Mão de Obra</div><div className="rounded border bg-muted px-2 py-1.5 font-mono">{formatCurrency(dlgSums.lab)}</div></div>
+                      <div><div className="font-medium mb-1">Custo Total</div><div className="rounded border bg-blue-50 px-2 py-1.5 font-mono font-semibold">{formatCurrency(dlgSums.tot)}</div></div>
+                      <div><div className="font-medium mb-1">Homem-Hora (HH)</div><div className="rounded border bg-muted px-2 py-1.5 font-mono">{dlgSums.hh.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximumFractionDigits: 3 })} h</div></div>
+                    </div>
+                  </div>
+                </div>
+              )}
+              {!dlgHasInputs && !(dlgIsComp && dlgInputsLoading) && (<>
               {/* Custos */}
               <div>
                 <Label className="text-xs font-medium text-gray-600 block mb-2">
@@ -1575,7 +1687,9 @@ export function AditivoEditor({
                   </div>
                 </div>
               </div>
+              </>)}
               {/* Preview de totais */}
+              {!dlgHasInputs && (
               <div className="bg-gray-50 rounded-md p-3 text-xs space-y-1">
                 <div className="flex justify-between">
                   <span className="text-gray-500">Valor unitário s/ BDI:</span>
@@ -1590,10 +1704,23 @@ export function AditivoEditor({
                   </span>
                 </div>
               </div>
+              )}
             </div>
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditItemDialog({ open: false, item: null })}>Cancelar</Button>
+            {dlgHasInputs ? (
+              <>
+                <Button variant="outline" disabled={dlgSaving} onClick={() => saveDialogComposition(false)}
+                  title="Atualiza os valores apenas neste aditivo, sem alterar a base">
+                  <Pencil className="h-4 w-4 mr-2" />{dlgSaving ? "Salvando..." : "Atualizar no Aditivo"}
+                </Button>
+                <Button disabled={dlgSaving} className="bg-green-600 hover:bg-green-700" onClick={() => saveDialogComposition(true)}
+                  title="Atualiza o aditivo e a composição na base global — afeta todos os orçamentos">
+                  <Save className="h-4 w-4 mr-2" />Atualizar Composição na Base
+                </Button>
+              </>
+            ) : (
             <Button
               onClick={() => {
                 if (!editItemDialog.item) return;
@@ -1615,6 +1742,7 @@ export function AditivoEditor({
             >
               {updateItem.isPending ? "Salvando..." : "Salvar"}
             </Button>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>
