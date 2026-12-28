@@ -53,7 +53,7 @@ export function parseBudgetWorkbook(buf: ArrayBuffer): ParsedSheet {
     const r = XLSX.utils.sheet_to_json<any[]>(wb.Sheets[name], { header: 1, raw: true, defval: "" });
     for (let i = 0; i < Math.min(r.length, 25); i++) {
       const cells = r[i].map(norm);
-      const hasDesc = cells.some((c) => c.includes("descricao"));
+      const hasDesc = cells.some((c) => c.includes("descricao") || c.includes("relacao"));
       const hasQty = cells.some((c) => c === "qtd" || c === "qtde" || c === "quantidade");
       if (hasDesc && hasQty) { sheetName = name; headerRow = i; rows = r; break; }
     }
@@ -61,15 +61,26 @@ export function parseBudgetWorkbook(buf: ArrayBuffer): ParsedSheet {
   }
   if (headerRow < 0) throw new Error("Não encontrei uma tabela com as colunas Descrição e Qtd nesta planilha.");
 
-  const head = rows[headerRow].map(norm);
+  // Cabeçalho em duas linhas (ex.: "PREÇO" / "UNIT MAT."): junta com a linha de baixo
+  let dataStart = headerRow + 1;
+  let head = rows[headerRow].map(norm);
+  const nextRow = rows[headerRow + 1];
+  if (nextRow) {
+    const nn = nextRow.map(norm);
+    const nextIsHeader = nn.some((c) => c.includes("unit") || c.startsWith("total")) && !nextRow.some((c: any) => typeof c === "number");
+    if (nextIsHeader) {
+      head = head.map((h, k) => norm(`${h} ${nn[k] ?? ""}`));
+      dataStart = headerRow + 2;
+    }
+  }
   const find = (pred: (c: string) => boolean) => head.findIndex(pred);
   const cItem = find((c) => c === "item" || c === "it" || c === "n");
   const cCode = find((c) => c.startsWith("codigo") || c === "cod");
-  const cDesc = find((c) => c.includes("descricao"));
+  const cDesc = find((c) => c.includes("descricao") || c.includes("relacao"));
   const cUnit = find((c) => c === "un" || c === "und" || c === "unid" || c === "unidade");
   const cQty = find((c) => c === "qtd" || c === "qtde" || c === "quantidade");
-  const cMat = find((c) => c.includes("material") && c.includes("unit"));
-  const cLab = find((c) => (c.includes("m o") || c.includes("mao de obra")) && c.includes("unit"));
+  const cMat = find((c) => (c.includes("material") || /\bmat\b/.test(c)) && c.includes("unit"));
+  const cLab = find((c) => (c.includes("m o") || c.includes("mao de obra") || /\bmo\b/.test(c)) && c.includes("unit"));
   const cEqp = find((c) => c.includes("equip") && c.includes("unit"));
   const cNote = find((c) => c.includes("premissa") || c.includes("observ"));
 
@@ -77,7 +88,7 @@ export function parseBudgetWorkbook(buf: ArrayBuffer): ParsedSheet {
   const items: SheetItem[] = [];
   const stack: { depth: number; idx: number }[] = [];
 
-  for (let i = headerRow + 1; i < rows.length; i++) {
+  for (let i = dataStart; i < rows.length; i++) {
     const r = rows[i];
     const itemNo = cItem >= 0 ? String(r[cItem] ?? "").trim() : "";
     const desc = String(r[cDesc] ?? "").trim();
